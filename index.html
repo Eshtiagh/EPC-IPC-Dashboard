@@ -1,0 +1,1629 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>داشبورد کنترلی صورت‌وضعیت‌ها | EPC IPC Control Dashboard</title>
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg-app: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-sidebar: #0f172a;
+      --bg-sidebar-hover: #1e293b;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --text-sidebar: #e2e8f0;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-soft: #eff6ff;
+      --emerald: #059669;
+      --emerald-soft: #ecfdf5;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --rose: #dc2626;
+      --rose-soft: #fef2f2;
+      --violet: #7c3aed;
+      --violet-soft: #f5f3ff;
+      --sidebar-width: 268px;
+      --sidebar-collapsed: 74px;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Vazirmatn', Tahoma, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    .app-shell { display: flex; min-height: 100vh; }
+
+    /* Sidebar */
+    .sidebar {
+      width: var(--sidebar-width);
+      background: var(--bg-sidebar);
+      color: var(--text-sidebar);
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 40;
+      transition: width 0.25s ease;
+    }
+
+    .sidebar.collapsed { width: var(--sidebar-collapsed); }
+
+    .sidebar-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      min-height: 70px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; overflow: hidden; white-space: nowrap; }
+
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 14px; color: #fff; flex-shrink: 0;
+    }
+
+    .brand-text { font-weight: 700; font-size: 14px; line-height: 1.3; }
+    .brand-sub { display: block; font-size: 11px; color: #94a3b8; font-weight: 400; }
+
+    .sidebar.collapsed .brand-text,
+    .sidebar.collapsed .nav-label,
+    .sidebar.collapsed .sidebar-footer-text { display: none; }
+
+    .toggle-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: none; color: #cbd5e1; width: 32px; height: 32px;
+      border-radius: 8px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; transition: background 0.2s;
+    }
+    .toggle-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+
+    .nav-list { list-style: none; padding: 14px 10px; flex: 1; display: flex; flex-direction: column; gap: 6px; }
+
+    .nav-btn {
+      width: 100%; display: flex; align-items: center; gap: 12px;
+      padding: 11px 12px; border: none; background: transparent;
+      color: #cbd5e1; border-radius: 10px; cursor: pointer;
+      font-family: inherit; font-size: 13px; font-weight: 500;
+      text-align: right; transition: all 0.2s; white-space: nowrap; overflow: hidden;
+    }
+    .nav-btn:hover { background: var(--bg-sidebar-hover); color: #fff; }
+    .nav-btn.active { background: var(--primary); color: #fff; font-weight: 600; }
+
+    .nav-icon { width: 22px; text-align: center; font-size: 16px; flex-shrink: 0; }
+    .sidebar-footer { padding: 14px 16px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 11.5px; color: #94a3b8; }
+
+    /* Main Content */
+    .main-area {
+      flex: 1;
+      margin-right: var(--sidebar-width);
+      transition: margin-right 0.25s ease;
+      display: flex; flex-direction: column; min-width: 0;
+    }
+    .sidebar.collapsed + .main-area { margin-right: var(--sidebar-collapsed); }
+
+    /* Topbar */
+    .topbar {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; position: sticky; top: 0; z-index: 30;
+    }
+
+    .project-meta h1 { font-size: 16.5px; font-weight: 800; color: var(--text-main); }
+    .project-meta span { font-size: 11.5px; color: var(--text-muted); }
+
+    .sync-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; font-weight: 700; padding: 2px 9px;
+      border-radius: 999px; margin-right: 8px; vertical-align: middle;
+      cursor: pointer;
+    }
+    .sync-local { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+    .sync-live { background: var(--emerald-soft); color: var(--emerald); border: 1px solid #a7f3d0; }
+
+    .topbar-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    .control-pill {
+      display: flex; align-items: center; gap: 6px;
+      background: #f8fafc; border: 1px solid var(--border);
+      border-radius: 10px; padding: 5px 10px; font-size: 12px;
+    }
+    .control-pill label { color: var(--text-muted); font-weight: 600; white-space: nowrap; }
+    .control-pill select, .control-pill input {
+      border: none; background: transparent; font-family: inherit;
+      font-size: 12px; font-weight: 700; color: var(--text-main); outline: none;
+    }
+    .control-pill input { width: 82px; text-align: left; direction: ltr; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 13px; border-radius: 9px; border: 1px solid transparent;
+      font-family: inherit; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: all 0.18s; white-space: nowrap;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-emerald { background: var(--emerald); color: #fff; }
+    .btn-emerald:hover { background: #047857; }
+    .btn-rose-outline { background: #fff; color: var(--rose); border-color: #fecaca; }
+    .btn-rose-outline:hover { background: var(--rose-soft); }
+    .btn-outline { background: #fff; color: var(--text-main); border-color: var(--border); }
+    .btn-outline:hover { background: #f8fafc; border-color: #cbd5e1; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    /* Page Body */
+    .content-wrapper { padding: 22px 24px 40px; max-width: 1600px; width: 100%; margin: 0 auto; }
+    .view-section { display: none; animation: fadeIn 0.2s ease; }
+    .view-section.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* KPI Grid */
+    .kpi-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
+
+    .kpi-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow);
+      position: relative; overflow: hidden;
+    }
+    .kpi-card::before {
+      content: ''; position: absolute; top: 0; right: 0; left: 0;
+      height: 3.5px; background: var(--accent, var(--primary));
+    }
+    .kpi-title { font-size: 12px; color: var(--text-muted); font-weight: 600; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; }
+    .kpi-value { font-size: 19px; font-weight: 800; color: var(--text-main); font-variant-numeric: tabular-nums; direction: ltr; text-align: right; margin-bottom: 6px; }
+    .kpi-sub { font-size: 11.5px; color: var(--text-muted); display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+
+    /* Charts Grid */
+    .charts-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; margin-bottom: 20px; }
+
+    .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); margin-bottom: 18px; }
+    .card-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+    .card-title { font-size: 15px; font-weight: 700; color: var(--text-main); }
+    .card-subtitle { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .chart-box { position: relative; height: 310px; width: 100%; }
+
+    /* CO Categories */
+    .co-tabs-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+      margin-bottom: 16px; background: #fff; padding: 10px 14px;
+      border-radius: var(--radius); border: 1px solid var(--border); box-shadow: var(--shadow);
+    }
+    .co-tab-btn {
+      padding: 8px 16px; border-radius: 9px; border: 1px solid var(--border);
+      background: #f8fafc; color: var(--text-main); font-family: inherit;
+      font-size: 13px; font-weight: 700; cursor: pointer; transition: all 0.18s;
+      display: inline-flex; align-items: center; gap: 7px;
+    }
+    .co-tab-btn:hover { background: #eff6ff; border-color: #bfdbfe; }
+    .co-tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .co-section-block { margin-bottom: 18px; }
+    .co-section-block.hidden { display: none; }
+
+    /* Filter Bar & Badges */
+    .filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .filter-input, .filter-select {
+      padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px;
+      font-family: inherit; font-size: 12.5px; background: #fff; color: var(--text-main);
+    }
+
+    .drill-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--primary-soft); color: var(--primary); border: 1px solid #bfdbfe;
+      padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    }
+    .drill-badge button {
+      background: var(--primary); color: #fff; border: none; border-radius: 999px;
+      padding: 2px 8px; font-family: inherit; font-size: 11px; cursor: pointer;
+    }
+
+    /* Tables */
+    .table-responsive { overflow-x: auto; width: 100%; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    thead th {
+      background: #f8fafc; color: #334155; font-weight: 700; text-align: right;
+      padding: 10px; border-bottom: 2px solid var(--border); white-space: nowrap;
+    }
+    tbody td { padding: 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    tbody tr:hover { background: #f8fafc; }
+
+    .num { font-variant-numeric: tabular-nums; direction: ltr; text-align: left; white-space: nowrap; font-weight: 600; }
+
+    .badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+    .badge-paid { background: var(--emerald-soft); color: var(--emerald); }
+    .badge-approved { background: var(--primary-soft); color: var(--primary); }
+    .badge-review { background: var(--amber-soft); color: var(--amber); }
+    .badge-submitted { background: var(--violet-soft); color: var(--violet); }
+    .badge-e { background: #e0f2fe; color: #0369a1; }
+    .badge-p { background: #fef3c7; color: #b45309; }
+    .badge-c { background: #dcfce7; color: #15803d; }
+
+    .cur-badge { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 800; }
+    .cur-eur { background: #eff6ff; color: #1d4ed8; }
+    .cur-usd { background: #ecfdf5; color: #047857; }
+    .cur-irr { background: #f1f5f9; color: #334155; }
+
+    .progress-wrap { display: flex; align-items: center; gap: 8px; min-width: 110px; }
+    .progress-bar { flex: 1; height: 7px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--primary); border-radius: 999px; }
+
+    /* Data Management, Google Sheets Sync & Settings */
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+    .sheets-card {
+      border: 1.5px solid #bfdbfe;
+      background: linear-gradient(to bottom, #f8fbff, #ffffff);
+    }
+
+    .url-input {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-family: monospace;
+      font-size: 12px;
+      direction: ltr;
+      text-align: left;
+      background: #fff;
+      color: var(--text-main);
+    }
+    .url-input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .guide-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 12px;
+      color: #334155;
+      margin-top: 14px;
+    }
+    .guide-box ol {
+      padding-right: 18px;
+      margin-top: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .export-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    .export-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; background: #f8fafc;
+    }
+    .export-item-title { font-weight: 700; font-size: 13.5px; color: var(--text-main); }
+    .export-item-desc { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+    .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group.full { grid-column: 1 / -1; }
+    .form-group label { font-size: 12.5px; font-weight: 700; color: #334155; }
+    .form-group input[type="text"],
+    .form-group input[type="number"] {
+      padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; font-family: inherit; font-size: 13px;
+    }
+
+    .toast {
+      position: fixed; bottom: 22px; left: 22px; background: #0f172a; color: #fff;
+      padding: 12px 18px; border-radius: 10px; font-size: 13px; font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2); z-index: 100;
+      opacity: 0; transform: translateY(12px); pointer-events: none; transition: all 0.25s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .print-header { display: none; }
+
+    /* Responsive */
+    @media (max-width: 1280px) {
+      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 860px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .two-col { grid-template-columns: 1fr; }
+      .sidebar { width: var(--sidebar-collapsed); }
+      .sidebar .brand-text, .sidebar .nav-label, .sidebar .sidebar-footer-text { display: none; }
+      .main-area { margin-right: var(--sidebar-collapsed); }
+    }
+
+    /* Print / PDF Styles */
+    @media print {
+      @page { size: A4 landscape; margin: 10mm; }
+      body { background: #fff !important; color: #000 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      .sidebar, .topbar-controls, .filter-bar, .co-tabs-bar, .no-print, .toast, .sync-pill { display: none !important; }
+      .main-area { margin-right: 0 !important; width: 100% !important; }
+      .topbar { position: static !important; border-bottom: 2px solid #0f172a !important; padding: 0 0 10px 0 !important; margin-bottom: 12px !important; }
+      .print-header { display: flex !important; justify-content: space-between; font-size: 11px; color: #475569; margin-top: 4px; }
+      .content-wrapper { padding: 0 !important; max-width: 100% !important; }
+      .kpi-grid { grid-template-columns: repeat(5, 1fr) !important; gap: 8px !important; break-inside: avoid; page-break-inside: avoid; }
+      .kpi-card, .card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; break-inside: avoid; page-break-inside: avoid; }
+      .charts-grid, .two-col { grid-template-columns: 1.15fr 1fr !important; gap: 10px !important; break-inside: avoid; page-break-inside: avoid; }
+      .chart-box { height: 240px !important; }
+      table { font-size: 10.5px !important; }
+      tr { break-inside: avoid; page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Collapsible Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-icon">IPC</div>
+          <div class="brand-text">
+            کنترل صورت‌وضعیت EPC
+            <span class="brand-sub">Cash-In / Cash-Out Control</span>
+          </div>
+        </div>
+        <button class="toggle-btn" id="toggleSidebarBtn" title="جمع/باز کردن منو">☰</button>
+      </div>
+
+      <ul class="nav-list">
+        <li>
+          <button class="nav-btn active" data-view="overview">
+            <span class="nav-icon">📊</span>
+            <span class="nav-label">نمای کلی و شکاف نقدینگی</span>
+          </button>
+        </li>
+        <li>
+          <button class="nav-btn" data-view="client">
+            <span class="nav-icon">🏛️</span>
+            <span class="nav-label">صورت‌وضعیت کارفرمای اصلی</span>
+          </button>
+        </li>
+        <li>
+          <button class="nav-btn" data-view="subcontractors">
+            <span class="nav-icon">🏗️</span>
+            <span class="nav-label">پیمانکاران E / P / C</span>
+          </button>
+        </li>
+        <li>
+          <button class="nav-btn" data-view="co">
+            <span class="nav-icon">📝</span>
+            <span class="nav-label">دستور تغییرات (Change Order)</span>
+          </button>
+        </li>
+        <li>
+          <button class="nav-btn" data-view="data">
+            <span class="nav-icon">☁️</span>
+            <span class="nav-label">مدیریت داده‌ها و Google Sheets</span>
+          </button>
+        </li>
+      </ul>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-footer-text">
+          نسخه آنلاین GitHub Pages • سه‌ارزی<br />
+          اتصال مستقیم به Google Sheets
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main-area">
+      <header class="topbar">
+        <div class="project-meta">
+          <h1>
+            <span id="headerProjectName">پروژه EPC احداث واحد فرآورش گاز پارس جنوبی - فاز ۱۴</span>
+            <span id="syncStatusBadge" class="sync-pill sync-local" title="برای تنظیم اتصال گوگل‌شیت کلیک کنید">داده نمونه داخلی</span>
+          </h1>
+          <span id="headerCurrencyMeta"></span>
+          <div class="print-header" id="printMeta"></div>
+        </div>
+
+        <div class="topbar-controls">
+          <div class="control-pill">
+            <label for="currencyMode">ارز نمایش:</label>
+            <select id="currencyMode">
+              <option value="CONSOLIDATED_EUR">تجمیعی (معادل EUR €)</option>
+              <option value="CONSOLIDATED_USD">تجمیعی (معادل USD $)</option>
+              <option value="CONSOLIDATED_IRR">تجمیعی (معادل میلیون ریال)</option>
+              <option value="EUR_ONLY">فقط یورویی (EUR)</option>
+              <option value="USD_ONLY">فقط دلاری (USD)</option>
+              <option value="IRR_ONLY">فقط ریالی (میلیون ریال)</option>
+            </select>
+          </div>
+
+          <div class="control-pill">
+            <label for="eurRateInput">یورو (ریال):</label>
+            <input type="number" id="eurRateInput" value="650000" min="1" step="1000" />
+          </div>
+
+          <div class="control-pill">
+            <label for="usdRateInput">دلار (ریال):</label>
+            <input type="number" id="usdRateInput" value="600000" min="1" step="1000" />
+          </div>
+
+          <button class="btn btn-primary" id="syncSheetsBtn">🔄 همگام‌سازی گوگل‌شیت</button>
+          <button class="btn btn-emerald" id="exportExcelBtn">⬇️ خروجی اکسل (XLSX)</button>
+          <button class="btn btn-outline" id="printBtn">🖨️ چاپ / PDF</button>
+        </div>
+      </header>
+
+      <div class="content-wrapper">
+        <!-- VIEW 1: OVERVIEW & CASH GAP -->
+        <section class="view-section active" id="view-overview">
+          <div class="kpi-grid" id="overviewKpis"></div>
+
+          <div class="charts-grid">
+            <div class="card" style="margin-bottom:0">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">منحنی روند تجمعی نقدینگی (S-Curve)</div>
+                  <div class="card-subtitle">مقایسه دریافتی تجمعی کارفرما (Cash-In) در برابر پرداختی تجمعی پیمانکاران (Cash-Out)</div>
+                </div>
+              </div>
+              <div class="chart-box"><canvas id="sCurveChart"></canvas></div>
+            </div>
+
+            <div class="card" style="margin-bottom:0">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">چرخه وضعیت صورت‌وضعیت‌ها به تفکیک E / P / C</div>
+                  <div class="card-subtitle">برای فیلتر کردن جدول جزئیات پایین، روی هر ستون (E، P یا C) کلیک کنید</div>
+                </div>
+              </div>
+              <div class="chart-box"><canvas id="epcStackedChart"></canvas></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">جزئیات صورت‌وضعیت پیمانکاران فرعی (Drill-Down)</div>
+                <div class="card-subtitle">مقایسه پیشرفت واقعی، کارکرد تجمیعی، مبلغ صورت‌وضعیت‌شده و کارکرد صورت‌وضعیت‌نشده (Unbilled WIP)</div>
+              </div>
+              <div class="filter-bar">
+                <div id="drillDownBadgeContainer"></div>
+                <select class="filter-select" id="overviewStatusFilter">
+                  <option value="ALL">همه وضعیت‌ها</option>
+                  <option value="ارسال‌شده">ارسال‌شده</option>
+                  <option value="در حال بررسی مشاور">در حال بررسی مشاور</option>
+                  <option value="تأییدشده">تأییدشده</option>
+                  <option value="پرداخت‌شده">پرداخت‌شده</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th>کد IPC</th><th>بخش</th><th>نام پیمانکار</th><th>بسته کاری (Work Package)</th><th>ارز</th>
+                    <th>مبلغ قرارداد</th><th>پیشرفت واقعی</th><th>کارکرد تجمیعی</th><th>صورت‌وضعیت‌شده</th>
+                    <th>تأییدشده</th><th>پرداخت‌شده</th><th>Unbilled WIP</th><th>وضعیت</th>
+                  </tr>
+                </thead>
+                <tbody id="overviewSubTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: CLIENT IPCs -->
+        <section class="view-section" id="view-client">
+          <div class="kpi-grid" id="clientKpis" style="grid-template-columns: repeat(4, minmax(0, 1fr));"></div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">فهرست صورت‌وضعیت‌های کارفرمای اصلی (Client IPCs — Cash-In)</div>
+                <div class="card-subtitle">کنترل مبالغ ناخالص، Change Order کارفرما، کسورات قانونی و قراردادی، خالص قابل پرداخت و وصولی نقدی</div>
+              </div>
+              <div class="filter-bar">
+                <select class="filter-select" id="clientStatusFilter">
+                  <option value="ALL">همه وضعیت‌ها</option>
+                  <option value="ارسال‌شده">ارسال‌شده</option>
+                  <option value="در حال بررسی مشاور">در حال بررسی مشاور</option>
+                  <option value="تأییدشده">تأییدشده</option>
+                  <option value="پرداخت‌شده">پرداخت‌شده</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th>شماره IPC</th><th>دوره</th><th>تاریخ ارسال</th><th>تاریخ تأیید</th><th>ارز</th>
+                    <th>مبلغ ناخالص</th><th>Change Order</th><th>کسورات</th><th>خالص قابل پرداخت</th>
+                    <th>مبلغ دریافت‌شده</th><th>مانده مطالبات</th><th>وضعیت</th>
+                  </tr>
+                </thead>
+                <tbody id="clientTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: SUBCONTRACTORS E / P / C -->
+        <section class="view-section" id="view-subcontractors">
+          <div class="kpi-grid" id="subPhaseKpis" style="grid-template-columns: repeat(4, minmax(0, 1fr));"></div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">مدیریت صورت‌وضعیت پیمانکاران فرعی (مهندسی / تدارکات / اجرا)</div>
+                <div class="card-subtitle">فیلتر پیشرفته بر اساس فاز پروژه، وضعیت تأیید و جستجو در نام پیمانکار یا بسته کاری</div>
+              </div>
+              <div class="filter-bar">
+                <button class="btn btn-sm btn-primary phase-btn" data-phase="ALL">همه بخش‌ها</button>
+                <button class="btn btn-sm btn-outline phase-btn" data-phase="E">مهندسی (E)</button>
+                <button class="btn btn-sm btn-outline phase-btn" data-phase="P">تدارکات (P)</button>
+                <button class="btn btn-sm btn-outline phase-btn" data-phase="C">اجرا (C)</button>
+                <input type="text" class="filter-input" id="subSearchInput" placeholder="جستجوی پیمانکار یا بسته کاری..." />
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th>کد IPC</th><th>فاز</th><th>نام پیمانکار</th><th>بسته کاری</th><th>ارز</th>
+                    <th>مبلغ قرارداد</th><th>پیشرفت فیزیکی</th><th>ارزش کارکرد</th><th>صورت‌وضعیت‌شده</th>
+                    <th>تأییدشده</th><th>پرداخت‌شده</th><th>Change Order</th><th>وضعیت</th>
+                  </tr>
+                </thead>
+                <tbody id="subFullTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: CHANGE ORDERS -->
+        <section class="view-section" id="view-co">
+          <div class="kpi-grid" id="coKpis" style="grid-template-columns: repeat(4, minmax(0, 1fr));"></div>
+          <div class="co-tabs-bar">
+            <span style="font-size:12.5px; font-weight:700; color:var(--text-muted); margin-left:6px;">دسته‌بندی نمایش Change Order:</span>
+            <button class="co-tab-btn active" data-co-cat="ALL">📋 نمایش هر دو بخش (کارفرما + پیمانکاران)</button>
+            <button class="co-tab-btn" data-co-cat="CLIENT">🏛️ فقط کارفرمای اصلی (Client CO)</button>
+            <button class="co-tab-btn" data-co-cat="SUB">🏗️ فقط پیمانکاران فرعی (Subcontractor CO)</button>
+          </div>
+
+          <div class="co-section-block" id="coSectionClient">
+            <div class="two-col">
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <div class="card-title">مقایسه Change Order کارفرمای اصلی در برابر پیمانکاران</div>
+                    <div class="card-subtitle">رصد تراز دستور تغییرات دریافتی (کارفرما) در مقابل پرداختی (بخش‌های E / P / C)</div>
+                  </div>
+                </div>
+                <div class="chart-box" style="height: 270px;"><canvas id="coCompareChart"></canvas></div>
+              </div>
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <div class="card-title">بخش ۱: دستور تغییرات کارفرمای اصلی (Client Change Orders)</div>
+                    <div class="card-subtitle">صورت‌وضعیت‌های کارفرما دارای Change Order و سهم آن از کارکرد ناخالص دوره</div>
+                  </div>
+                </div>
+                <div class="table-responsive">
+                  <table>
+                    <thead>
+                      <tr><th>شماره IPC</th><th>دوره</th><th>ارز</th><th>مبلغ ناخالص دوره</th><th>مبلغ Change Order</th><th>سهم از دوره</th><th>وضعیت</th></tr>
+                    </thead>
+                    <tbody id="clientCoTableBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="co-section-block" id="coSectionSub">
+            <div class="two-col">
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <div class="card-title">سهم Change Order پیمانکاران به تفکیک بخش‌های E / P / C</div>
+                    <div class="card-subtitle">توزیع مبالغ الحاقیه و تغییرات در مهندسی، تدارکات و اجرا</div>
+                  </div>
+                </div>
+                <div class="chart-box" style="height: 270px;"><canvas id="coPhaseChart"></canvas></div>
+              </div>
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <div class="card-title">بخش ۲: دستور تغییرات پیمانکاران فرعی (Subcontractor Change Orders)</div>
+                    <div class="card-subtitle">مقایسه مبلغ اولیه قرارداد، مبلغ Change Order و درصد رشد پیمان</div>
+                  </div>
+                  <div class="filter-bar">
+                    <select class="filter-select" id="coSubPhaseFilter">
+                      <option value="ALL">همه بخش‌ها (E/P/C)</option>
+                      <option value="E">فقط مهندسی (E)</option>
+                      <option value="P">فقط تدارکات (P)</option>
+                      <option value="C">فقط اجرا (C)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="table-responsive">
+                  <table>
+                    <thead>
+                      <tr><th>کد</th><th>بخش</th><th>پیمانکار</th><th>مبلغ قرارداد</th><th>Change Order</th><th>درصد رشد</th><th>مبلغ اصلاح‌شده</th></tr>
+                    </thead>
+                    <tbody id="subCoTableBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: DATA MANAGEMENT (GOOGLE SHEETS CONNECTION + EXPORT-ONLY + SETTINGS) -->
+        <section class="view-section" id="view-data">
+          <!-- Google Sheets Direct Connection Card -->
+          <div class="card sheets-card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">☁️ اتصال مستقیم به Google Sheets (بدون نیاز به ویرایش فایل config.js)</div>
+                <div class="card-subtitle">لینک‌های منتشرشده CSV شیت‌های خود را اینجا وارد کنید؛ تنظیمات در مرورگر شما ذخیره می‌شود و با هر تغییر در گوگل‌شیت، داشبورد زنده به‌روز می‌شود</div>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group full">
+                <label for="gsClientUrl">۱. لینک CSV شیت صورت‌وضعیت کارفرمای اصلی (Client_IPCs):</label>
+                <input type="url" class="url-input" id="gsClientUrl" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?gid=...&single=true&output=csv" />
+              </div>
+
+              <div class="form-group full">
+                <label for="gsSubUrl">۲. لینک CSV شیت پیمانکاران فرعی (Subcontractor_IPCs):</label>
+                <input type="url" class="url-input" id="gsSubUrl" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?gid=...&single=true&output=csv" />
+              </div>
+
+              <div class="form-group full">
+                <label for="gsSettingsUrl">۳. لینک CSV شیت تنظیمات پروژه (Settings — اختیاری):</label>
+                <input type="url" class="url-input" id="gsSettingsUrl" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?gid=...&single=true&output=csv" />
+              </div>
+
+              <div class="form-group full" style="flex-direction: row; flex-wrap: wrap; gap: 10px; margin-top: 4px;">
+                <button class="btn btn-primary" id="saveSheetsConfigBtn">💾 ذخیره و همگام‌سازی فوری</button>
+                <button class="btn btn-outline" id="copyShareLinkBtn" title="کپی آدرس داشبورد همراه با لینک‌های گوگل‌شیت برای باز کردن در دستگاه‌های دیگر">🔗 کپی لینک اشتراک‌گذاری با اتصال گوگل‌شیت</button>
+                <button class="btn btn-rose-outline" id="disconnectSheetsBtn">🔌 قطع اتصال و بازگشت به داده نمونه</button>
+              </div>
+            </div>
+
+            <div class="guide-box">
+              <strong>راهنمای سریع دریافت لینک CSV از Google Sheets:</strong>
+              <ol>
+                <li>فایل اکسل قالب را در Google Sheets باز کنید و از منوی بالا وارد مسیر <strong>File → Share → Publish to web</strong> شوید.</li>
+                <li>در کادر اول، نام شیت (مثلاً <code>Client_IPCs</code>) و در کادر دوم، فرمت <strong>Comma-separated values (.csv)</strong> را انتخاب کرده و روی <strong>Publish</strong> کلیک کنید.</li>
+                <li>لینک ساخته‌شده را کپی کرده و در کادر مربوطه در بالا قرار دهید (این کار را برای <code>Subcontractor_IPCs</code> و در صورت نیاز <code>Settings</code> نیز تکرار کنید).</li>
+              </ol>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">خروجی فایل‌های استاندارد (آماده برای Google Sheets و Excel)</div>
+                  <div class="card-subtitle">دریافت فایل‌های خام یا گزارش‌های فعلی داشبورد</div>
+                </div>
+              </div>
+              <div class="export-grid">
+                <div class="export-item">
+                  <div>
+                    <div class="export-item-title">فایل جامع اکسل ۳ شیتی (.xlsx)</div>
+                    <div class="export-item-desc">شامل شیت‌های Client_IPCs، Subcontractor_IPCs و Settings با پشتیبانی یورو، دلار و ریال</div>
+                  </div>
+                  <button class="btn btn-emerald" id="exportExcelBtn2">⬇️ دانلود XLSX</button>
+                </div>
+                <div class="export-item">
+                  <div>
+                    <div class="export-item-title">خروجی CSV صورت‌وضعیت کارفرمای اصلی</div>
+                    <div class="export-item-desc">فایل متنی استاندارد UTF-8 برای ایمپورت در شیت Client_IPCs گوگل‌شیت</div>
+                  </div>
+                  <button class="btn btn-outline" id="exportClientCsvBtn">📄 دانلود CSV کارفرما</button>
+                </div>
+                <div class="export-item">
+                  <div>
+                    <div class="export-item-title">خروجی CSV پیمانکاران فرعی (E / P / C)</div>
+                    <div class="export-item-desc">فایل متنی استاندارد UTF-8 برای ایمپورت در شیت Subcontractor_IPCs گوگل‌شیت</div>
+                  </div>
+                  <button class="btn btn-outline" id="exportSubCsvBtn">📄 دانلود CSV پیمانکاران</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">تنظیمات مالی و نرخ ارز پروژه (شیت Settings)</div>
+                  <div class="card-subtitle">تغییرات این بخش بلافاصله در محاسبات داشبورد و خروجی اکسل اعمال می‌شود</div>
+                </div>
+              </div>
+              <div class="form-grid">
+                <div class="form-group full">
+                  <label for="settingProjectName">نام پروژه (Project_Name)</label>
+                  <input type="text" id="settingProjectName" />
+                </div>
+                <div class="form-group">
+                  <label for="settingEurRate">نرخ تبدیل یورو به ریال (EUR_Rate)</label>
+                  <input type="number" id="settingEurRate" min="1" step="1000" />
+                </div>
+                <div class="form-group">
+                  <label for="settingUsdRate">نرخ تبدیل دلار به ریال (USD_Rate)</label>
+                  <input type="number" id="settingUsdRate" min="1" step="1000" />
+                </div>
+                <div class="form-group">
+                  <label for="settingRetentionPct">درصد حسن انجام کار (Retention_Pct)</label>
+                  <input type="number" id="settingRetentionPct" min="0" max="50" step="0.5" />
+                </div>
+                <div class="form-group">
+                  <label for="settingAdvancePct">درصد استهلاک پیش‌پرداخت (Advance_Recovery_Pct)</label>
+                  <input type="number" id="settingAdvancePct" min="0" max="50" step="0.5" />
+                </div>
+                <div class="form-group full" style="flex-direction: row; gap: 10px;">
+                  <button class="btn btn-primary" id="saveSettingsBtn">💾 اعمال تنظیمات</button>
+                  <button class="btn btn-outline" id="resetSampleBtn">↺ بازنشانی به مقادیر پیش‌فرض</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">خلاصه داده‌های فعال و وضعیت اتصال</div>
+                <div class="card-subtitle">گزارش وضعیت بارگذاری رکوردها در حافظه فعلی داشبورد</div>
+              </div>
+            </div>
+            <div id="dataHealthSummary" style="display:flex; flex-wrap:wrap; gap:18px; font-size:13px;"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'epc_ipc_dashboard_gs_urls_v1';
+
+    const DEFAULT_SETTINGS = {
+      Exchange_Rate: 650000,
+      USD_Exchange_Rate: 600000,
+      Retention_Pct: 10,
+      Advance_Recovery_Pct: 15,
+      Project_Name: 'پروژه EPC احداث واحد فرآورش گاز پارس جنوبی - فاز ۱۴'
+    };
+
+    const DEFAULT_CLIENT_IPCS = [
+      { IPC_No: 'C-IPC-01', Period: '1403/07', Submit_Date: '1403/08/02', Approval_Date: '1403/08/16', Currency: 'EUR', Gross_Amount: 1450000, Change_Order_Amount: 0, Deductions: 362500, Net_Payable: 1087500, Paid_Amount: 1087500, Status: 'پرداخت‌شده' },
+      { IPC_No: 'C-IPC-02', Period: '1403/08', Submit_Date: '1403/09/03', Approval_Date: '1403/09/18', Currency: 'USD', Gross_Amount: 1950000, Change_Order_Amount: 135000, Deductions: 487500, Net_Payable: 1462500, Paid_Amount: 1462500, Status: 'پرداخت‌شده' },
+      { IPC_No: 'C-IPC-03', Period: '1403/09', Submit_Date: '1403/10/04', Approval_Date: '1403/10/20', Currency: 'IRR', Gross_Amount: 980000000000, Change_Order_Amount: 85000000000, Deductions: 264600000000, Net_Payable: 715400000000, Paid_Amount: 715400000000, Status: 'پرداخت‌شده' },
+      { IPC_No: 'C-IPC-04', Period: '1403/10', Submit_Date: '1403/11/03', Approval_Date: '1403/11/19', Currency: 'EUR', Gross_Amount: 2150000, Change_Order_Amount: 210000, Deductions: 537500, Net_Payable: 1612500, Paid_Amount: 1200000, Status: 'تأییدشده' },
+      { IPC_No: 'C-IPC-05', Period: '1403/11', Submit_Date: '1403/12/05', Approval_Date: '1403/12/21', Currency: 'IRR', Gross_Amount: 1240000000000, Change_Order_Amount: 140000000000, Deductions: 334800000000, Net_Payable: 905200000000, Paid_Amount: 450000000000, Status: 'تأییدشده' },
+      { IPC_No: 'C-IPC-06', Period: '1403/12', Submit_Date: '1404/01/15', Approval_Date: '-', Currency: 'USD', Gross_Amount: 2680000, Change_Order_Amount: 195000, Deductions: 670000, Net_Payable: 2010000, Paid_Amount: 0, Status: 'در حال بررسی مشاور' }
+    ];
+
+    const DEFAULT_SUBCONTRACTOR_IPCS = [
+      { IPC_ID: 'SUB-E-01', Phase_EPC: 'E', Contractor_Name: 'مهندسان مشاور فرآیند پارس', Work_Package: 'طراحی تفصیلی فرآیند و پایپینگ (Unit 100)', Currency: 'IRR', Contract_Value: 420000000000, Physical_Progress_Pct: 92, Work_Done_Value: 386400000000, Billed_Amount: 365000000000, Approved_Amount: 358000000000, Paid_Amount: 340000000000, Change_Order_Amount: 28000000000, Status: 'پرداخت‌شده' },
+      { IPC_ID: 'SUB-E-02', Phase_EPC: 'E', Contractor_Name: 'شرکت مهندسی سازه و سیویل کارون', Work_Package: 'طراحی فونداسیون تجهیزات دوار و پایپ‌رک', Currency: 'IRR', Contract_Value: 260000000000, Physical_Progress_Pct: 85, Work_Done_Value: 221000000000, Billed_Amount: 205000000000, Approved_Amount: 198000000000, Paid_Amount: 165000000000, Change_Order_Amount: 15000000000, Status: 'تأییدشده' },
+      { IPC_ID: 'SUB-E-03', Phase_EPC: 'E', Contractor_Name: 'آتین‌تک ابزاردقیق و کنترل', Work_Package: 'مهندسی سیستم کنترل DCS / ESD و برق', Currency: 'USD', Contract_Value: 590000, Physical_Progress_Pct: 76, Work_Done_Value: 448400, Billed_Amount: 415000, Approved_Amount: 340000, Paid_Amount: 285000, Change_Order_Amount: 38000, Status: 'در حال بررسی مشاور' },
+      { IPC_ID: 'SUB-E-04', Phase_EPC: 'E', Contractor_Name: 'پویا تحلیل ایمنی و HAZOP', Work_Package: 'مطالعات ایمنی فرآیند، SIL و مدل‌سازی سه‌بعدی', Currency: 'IRR', Contract_Value: 145000000000, Physical_Progress_Pct: 68, Work_Done_Value: 98600000000, Billed_Amount: 84000000000, Approved_Amount: 62000000000, Paid_Amount: 55000000000, Change_Order_Amount: 0, Status: 'ارسال‌شده' },
+      { IPC_ID: 'SUB-P-01', Phase_EPC: 'P', Contractor_Name: 'توربوکمپرسور اروپا (EuroComp GmbH)', Work_Package: 'تأمین پکیج کمپرسورهای اصلی گاز', Currency: 'EUR', Contract_Value: 2800000, Physical_Progress_Pct: 74, Work_Done_Value: 2072000, Billed_Amount: 1920000, Approved_Amount: 1850000, Paid_Amount: 1620000, Change_Order_Amount: 140000, Status: 'پرداخت‌شده' },
+      { IPC_ID: 'SUB-P-02', Phase_EPC: 'P', Contractor_Name: 'ماشین‌سازی و مخازن اراک', Work_Package: 'ساخت برج‌های تفکیک و مبدل‌های حرارتی', Currency: 'IRR', Contract_Value: 1150000000000, Physical_Progress_Pct: 65, Work_Done_Value: 747500000000, Billed_Amount: 680000000000, Approved_Amount: 645000000000, Paid_Amount: 520000000000, Change_Order_Amount: 62000000000, Status: 'تأییدشده' },
+      { IPC_ID: 'SUB-P-03', Phase_EPC: 'P', Contractor_Name: 'پتروتجهیز پایپ و ولو خلیج', Work_Package: 'تأمین لوله‌های آلیاژی، شیرآلات و اتصالات', Currency: 'USD', Contract_Value: 1480000, Physical_Progress_Pct: 58, Work_Done_Value: 858400, Billed_Amount: 775000, Approved_Amount: 645000, Paid_Amount: 525000, Change_Order_Amount: 52000, Status: 'در حال بررسی مشاور' },
+      { IPC_ID: 'SUB-P-04', Phase_EPC: 'P', Contractor_Name: 'تابلوسازی و پست برق سپاهان', Work_Package: 'تأمین کلیدخانه GIS، ترانسفورماتور و کابل قدرت', Currency: 'EUR', Contract_Value: 920000, Physical_Progress_Pct: 49, Work_Done_Value: 450800, Billed_Amount: 390000, Approved_Amount: 290000, Paid_Amount: 240000, Change_Order_Amount: 0, Status: 'ارسال‌شده' },
+      { IPC_ID: 'SUB-C-01', Phase_EPC: 'C', Contractor_Name: 'شرکت ساختمانی و سیویل جنوب', Work_Package: 'عملیات خاکی، بتن‌ریزی فونداسیون و ساختمان کنترل', Currency: 'IRR', Contract_Value: 1480000000000, Physical_Progress_Pct: 78, Work_Done_Value: 1154400000000, Billed_Amount: 1080000000000, Approved_Amount: 1020000000000, Paid_Amount: 910000000000, Change_Order_Amount: 95000000000, Status: 'پرداخت‌شده' },
+      { IPC_ID: 'SUB-C-02', Phase_EPC: 'C', Contractor_Name: 'نصب و پایپینگ پتروصنعت عسلویه', Work_Package: 'ساخت و نصب اسکلت فلزی و پایپینگ کارگاهی', Currency: 'IRR', Contract_Value: 1620000000000, Physical_Progress_Pct: 54, Work_Done_Value: 874800000000, Billed_Amount: 790000000000, Approved_Amount: 740000000000, Paid_Amount: 580000000000, Change_Order_Amount: 110000000000, Status: 'تأییدشده' },
+      { IPC_ID: 'SUB-C-03', Phase_EPC: 'C', Contractor_Name: 'نصب تجهیزات دوار و سنگین خلیج فارس', Work_Package: 'نصب برج‌ها، مبدل‌ها و کمپرسورها (Heavy Lifting)', Currency: 'USD', Contract_Value: 1290000, Physical_Progress_Pct: 42, Work_Done_Value: 541800, Billed_Amount: 465000, Approved_Amount: 385000, Paid_Amount: 315000, Change_Order_Amount: 70000, Status: 'در حال بررسی مشاور' },
+      { IPC_ID: 'SUB-C-04', Phase_EPC: 'C', Contractor_Name: 'برق و ابزاردقیق پیشگام انرژی', Work_Package: 'کابل‌کشی، سینی‌کابل، نصب ابزاردقیق و پیش‌راه‌اندازی', Currency: 'IRR', Contract_Value: 740000000000, Physical_Progress_Pct: 31, Work_Done_Value: 229400000000, Billed_Amount: 185000000000, Approved_Amount: 130000000000, Paid_Amount: 95000000000, Change_Order_Amount: 18000000000, Status: 'ارسال‌شده' }
+    ];
+
+    const state = {
+      settings: { ...DEFAULT_SETTINGS },
+      clientIPCs: structuredClone(DEFAULT_CLIENT_IPCS),
+      subIPCs: structuredClone(DEFAULT_SUBCONTRACTOR_IPCS),
+      gsUrls: { client: '', sub: '', settings: '' },
+      currencyMode: 'CONSOLIDATED_EUR',
+      activeView: 'overview',
+      drillPhase: 'ALL',
+      overviewStatusFilter: 'ALL',
+      clientStatusFilter: 'ALL',
+      subPhaseFilter: 'ALL',
+      subSearch: '',
+      coCategory: 'ALL',
+      coSubPhaseFilter: 'ALL',
+      isLiveSynced: false,
+      lastSyncTime: null,
+      charts: { sCurve: null, epcStacked: null, coCompare: null, coPhase: null }
+    };
+
+    const STATUS_LIST = ['ارسال‌شده', 'در حال بررسی مشاور', 'تأییدشده', 'پرداخت‌شده'];
+    const PHASE_NAMES = { E: 'مهندسی (E)', P: 'تدارکات (P)', C: 'اجرا (C)' };
+
+    function toNum(v) {
+      if (typeof v === 'number' && !isNaN(v)) return v;
+      if (typeof v === 'string') {
+        const cleaned = v.replace(/,/g, '').replace(/[^\d.-]/g, '');
+        const parsed = parseFloat(cleaned);
+        return isNaN(parsed) ? 0 : parsed;
+      }
+      return 0;
+    }
+
+    function normalizeCurrency(c) {
+      const s = String(c || 'EUR').trim().toUpperCase();
+      if (s === 'IRR' || s === 'RIAL' || s === 'ریال') return 'IRR';
+      if (s === 'USD' || s === 'DOLLAR' || s === 'دلار' || s === '$') return 'USD';
+      return 'EUR';
+    }
+
+    function currencyBadge(c) {
+      const cur = normalizeCurrency(c);
+      if (cur === 'USD') return '<span class="cur-badge cur-usd">USD $</span>';
+      if (cur === 'IRR') return '<span class="cur-badge cur-irr">IRR</span>';
+      return '<span class="cur-badge cur-eur">EUR €</span>';
+    }
+
+    function matchesCurrencyFilter(recordCurrency) {
+      const cur = normalizeCurrency(recordCurrency);
+      if (state.currencyMode === 'EUR_ONLY') return cur === 'EUR';
+      if (state.currencyMode === 'USD_ONLY') return cur === 'USD';
+      if (state.currencyMode === 'IRR_ONLY') return cur === 'IRR';
+      return true;
+    }
+
+    function convertAmount(amount, recordCurrency) {
+      const val = toNum(amount);
+      const cur = normalizeCurrency(recordCurrency);
+      const eurRate = Math.max(1, toNum(state.settings.Exchange_Rate) || 650000);
+      const usdRate = Math.max(1, toNum(state.settings.USD_Exchange_Rate) || 600000);
+      const irrVal = cur === 'EUR' ? val * eurRate : (cur === 'USD' ? val * usdRate : val);
+
+      if (state.currencyMode === 'CONSOLIDATED_EUR') return irrVal / eurRate;
+      if (state.currencyMode === 'CONSOLIDATED_USD') return irrVal / usdRate;
+      if (state.currencyMode === 'CONSOLIDATED_IRR') return irrVal / 1e6;
+      if (state.currencyMode === 'EUR_ONLY') return cur === 'EUR' ? val : 0;
+      if (state.currencyMode === 'USD_ONLY') return cur === 'USD' ? val : 0;
+      if (state.currencyMode === 'IRR_ONLY') return cur === 'IRR' ? val / 1e6 : 0;
+      return val;
+    }
+
+    function getUnitLabel() {
+      if (state.currencyMode === 'CONSOLIDATED_EUR' || state.currencyMode === 'EUR_ONLY') return '€';
+      if (state.currencyMode === 'CONSOLIDATED_USD' || state.currencyMode === 'USD_ONLY') return '$';
+      return 'M IRR';
+    }
+
+    function getUnitTitle() {
+      if (state.currencyMode === 'CONSOLIDATED_EUR') return 'تجمیعی معادل یورو (EUR)';
+      if (state.currencyMode === 'CONSOLIDATED_USD') return 'تجمیعی معادل دلار (USD)';
+      if (state.currencyMode === 'CONSOLIDATED_IRR') return 'تجمیعی معادل میلیون ریال (M IRR)';
+      if (state.currencyMode === 'EUR_ONLY') return 'فقط قراردادهای یورویی (EUR)';
+      if (state.currencyMode === 'USD_ONLY') return 'فقط قراردادهای دلاری (USD)';
+      return 'فقط قراردادهای ریالی (میلیون ریال)';
+    }
+
+    function formatMoney(val) {
+      const abs = Math.abs(val);
+      const sign = val < 0 ? '-' : '';
+      const unit = getUnitLabel();
+      const formatted = abs >= 1e6 ? (abs / 1e6).toLocaleString('en-US', { maximumFractionDigits: 2 }) + 'M' : Math.round(abs).toLocaleString('en-US');
+      if (unit === '€') return `${sign}€${formatted}`;
+      if (unit === '$') return `${sign}$${formatted}`;
+      return `${sign}${formatted} ${unit}`;
+    }
+
+    function formatExactMoney(val) {
+      const unit = getUnitLabel();
+      const rounded = Math.round(val).toLocaleString('en-US');
+      if (unit === '€') return `€${rounded}`;
+      if (unit === '$') return `$${rounded}`;
+      return `${rounded} M IRR`;
+    }
+
+    function statusBadge(status) {
+      const s = String(status || '').trim();
+      if (s === 'پرداخت‌شده') return `<span class="badge badge-paid">${s}</span>`;
+      if (s === 'تأییدشده') return `<span class="badge badge-approved">${s}</span>`;
+      if (s === 'در حال بررسی مشاور') return `<span class="badge badge-review">${s}</span>`;
+      return `<span class="badge badge-submitted">${s || 'ارسال‌شده'}</span>`;
+    }
+
+    function phaseBadge(phase) {
+      const p = String(phase || '').trim().toUpperCase();
+      if (p === 'E') return `<span class="badge badge-e">E - مهندسی</span>`;
+      if (p === 'P') return `<span class="badge badge-p">P - تدارکات</span>`;
+      return `<span class="badge badge-c">C - اجرا</span>`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.remove('show'), 3600);
+    }
+
+    function switchView(viewName) {
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === viewName));
+      state.activeView = viewName;
+      document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
+      document.getElementById(`view-${viewName}`).classList.add('active');
+      renderAll();
+    }
+
+    // Load saved Google Sheets URLs from URL params, localStorage, or optional window.DASHBOARD_CONFIG
+    function loadSavedGoogleSheetsUrls() {
+      let urls = { client: '', sub: '', settings: '' };
+
+      // 1. Check optional external config.js if user ever includes one
+      if (window.DASHBOARD_CONFIG) {
+        urls.client = window.DASHBOARD_CONFIG.CLIENT_CSV_URL || '';
+        urls.sub = window.DASHBOARD_CONFIG.SUBCONTRACTOR_CSV_URL || '';
+        urls.settings = window.DASHBOARD_CONFIG.SETTINGS_CSV_URL || '';
+      }
+
+      // 2. Check localStorage (saved inside dashboard UI)
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed.client !== undefined) urls.client = parsed.client;
+          if (parsed.sub !== undefined) urls.sub = parsed.sub;
+          if (parsed.settings !== undefined) urls.settings = parsed.settings;
+        }
+      } catch (e) { /* ignore storage errors */ }
+
+      // 3. Check URL query parameters (for shared links)
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('client')) urls.client = params.get('client').trim();
+        if (params.get('sub')) urls.sub = params.get('sub').trim();
+        if (params.get('settings')) urls.settings = params.get('settings').trim();
+        if (params.get('client') || params.get('sub') || params.get('settings')) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(urls));
+        }
+      } catch (e) { /* ignore URL errors */ }
+
+      state.gsUrls = urls;
+    }
+
+    function cleanRowKeys(row) {
+      const cleaned = {};
+      Object.keys(row).forEach(k => {
+        cleaned[String(k).replace(/^\uFEFF/, '').trim()] = row[k];
+      });
+      return cleaned;
+    }
+
+    async function fetchSheetCSV(url) {
+      const sep = url.includes('?') ? '&' : '?';
+      const cacheBustedUrl = `${url}${sep}_t=${Date.now()}`;
+      const res = await fetch(cacheBustedUrl, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = await res.text();
+      const wb = XLSX.read(text, { type: 'string' });
+      const rawRows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+      return rawRows.map(cleanRowKeys);
+    }
+
+    async function syncFromGoogleSheets(silent = false) {
+      const { client, sub, settings } = state.gsUrls;
+      const hasAny = Boolean(client || sub || settings);
+
+      if (!hasAny) {
+        if (!silent) {
+          switchView('data');
+          setTimeout(() => document.getElementById('gsClientUrl').focus(), 100);
+          showToast('ابتدا لینک‌های CSV شیت‌های گوگل‌شیت خود را در این بخش وارد و ذخیره کنید.');
+        }
+        return;
+      }
+
+      const btn = document.getElementById('syncSheetsBtn');
+      const oldText = btn.textContent;
+      btn.textContent = '⏳ در حال دریافت...';
+      btn.disabled = true;
+
+      try {
+        let syncedParts = [];
+
+        if (settings) {
+          const rows = await fetchSheetCSV(settings);
+          if (rows.length) {
+            const s = rows[0];
+            if (s.Exchange_Rate) state.settings.Exchange_Rate = toNum(s.Exchange_Rate);
+            if (s.USD_Exchange_Rate) state.settings.USD_Exchange_Rate = toNum(s.USD_Exchange_Rate);
+            if (s.Retention_Pct !== undefined && s.Retention_Pct !== '') state.settings.Retention_Pct = toNum(s.Retention_Pct);
+            if (s.Advance_Recovery_Pct !== undefined && s.Advance_Recovery_Pct !== '') state.settings.Advance_Recovery_Pct = toNum(s.Advance_Recovery_Pct);
+            if (s.Project_Name) state.settings.Project_Name = String(s.Project_Name).trim();
+            syncedParts.push('تنظیمات');
+          }
+        }
+
+        if (client) {
+          const rows = await fetchSheetCSV(client);
+          const valid = rows.filter(r => String(r.IPC_No || '').trim() !== '');
+          if (valid.length) {
+            state.clientIPCs = valid.map(r => ({
+              IPC_No: String(r.IPC_No || '').trim(),
+              Period: String(r.Period || '').trim(),
+              Submit_Date: String(r.Submit_Date || '').trim(),
+              Approval_Date: String(r.Approval_Date || '-').trim(),
+              Currency: normalizeCurrency(r.Currency),
+              Gross_Amount: toNum(r.Gross_Amount),
+              Change_Order_Amount: toNum(r.Change_Order_Amount !== undefined && r.Change_Order_Amount !== '' ? r.Change_Order_Amount : r.VO_Amount),
+              Deductions: toNum(r.Deductions),
+              Net_Payable: toNum(r.Net_Payable),
+              Paid_Amount: toNum(r.Paid_Amount),
+              Status: String(r.Status || 'ارسال‌شده').trim()
+            }));
+            syncedParts.push(`کارفرما (${state.clientIPCs.length})`);
+          }
+        }
+
+        if (sub) {
+          const rows = await fetchSheetCSV(sub);
+          const valid = rows.filter(r => String(r.IPC_ID || '').trim() !== '');
+          if (valid.length) {
+            state.subIPCs = valid.map(r => ({
+              IPC_ID: String(r.IPC_ID || '').trim(),
+              Phase_EPC: String(r.Phase_EPC || 'C').trim().toUpperCase(),
+              Contractor_Name: String(r.Contractor_Name || '').trim(),
+              Work_Package: String(r.Work_Package || '').trim(),
+              Currency: normalizeCurrency(r.Currency),
+              Contract_Value: toNum(r.Contract_Value),
+              Physical_Progress_Pct: toNum(r.Physical_Progress_Pct),
+              Work_Done_Value: toNum(r.Work_Done_Value),
+              Billed_Amount: toNum(r.Billed_Amount),
+              Approved_Amount: toNum(r.Approved_Amount),
+              Paid_Amount: toNum(r.Paid_Amount),
+              Change_Order_Amount: toNum(r.Change_Order_Amount !== undefined && r.Change_Order_Amount !== '' ? r.Change_Order_Amount : r.VO_Amount),
+              Status: String(r.Status || 'ارسال‌شده').trim()
+            }));
+            syncedParts.push(`پیمانکاران (${state.subIPCs.length})`);
+          }
+        }
+
+        state.isLiveSynced = true;
+        state.lastSyncTime = new Date().toLocaleTimeString('fa-IR');
+        const badge = document.getElementById('syncStatusBadge');
+        badge.textContent = `متصل به Google Sheets (${state.lastSyncTime})`;
+        badge.className = 'sync-pill sync-live';
+        renderAll();
+        if (!silent) showToast(`همگام‌سازی موفق انجام شد: ${syncedParts.join(' ، ')}`);
+      } catch (err) {
+        console.error(err);
+        state.isLiveSynced = false;
+        const badge = document.getElementById('syncStatusBadge');
+        badge.textContent = 'خطا در اتصال گوگل‌شیت';
+        badge.className = 'sync-pill sync-local';
+        if (!silent) showToast('خطا در خواندن لینک CSV. مطمئن شوید شیت را با فرمت CSV Publish کرده‌اید.');
+      } finally {
+        btn.textContent = oldText;
+        btn.disabled = false;
+      }
+    }
+
+    function computeMetrics() {
+      const filteredClient = state.clientIPCs.filter(r => matchesCurrencyFilter(r.Currency));
+      const filteredSub = state.subIPCs.filter(r => matchesCurrencyFilter(r.Currency));
+
+      let clientApprovedGross = 0, clientApprovedNet = 0, clientPaid = 0, clientDeductions = 0, clientTotalGross = 0, clientCO = 0;
+      filteredClient.forEach(r => {
+        const gross = convertAmount(r.Gross_Amount, r.Currency);
+        const co = convertAmount(r.Change_Order_Amount, r.Currency);
+        const ded = convertAmount(r.Deductions, r.Currency);
+        const net = convertAmount(r.Net_Payable, r.Currency);
+        const paid = convertAmount(r.Paid_Amount, r.Currency);
+        clientTotalGross += gross; clientCO += co; clientDeductions += ded; clientPaid += paid;
+        if (r.Status === 'تأییدشده' || r.Status === 'پرداخت‌شده') { clientApprovedGross += gross; clientApprovedNet += net; }
+      });
+
+      let subApproved = 0, subPaid = 0, subBilled = 0, subWorkDone = 0, subContractTotal = 0, subCO = 0, unbilledWIP = 0;
+      const phaseTotals = {
+        E: { contract: 0, approved: 0, paid: 0, co: 0, count: 0 },
+        P: { contract: 0, approved: 0, paid: 0, co: 0, count: 0 },
+        C: { contract: 0, approved: 0, paid: 0, co: 0, count: 0 }
+      };
+
+      filteredSub.forEach(r => {
+        const contract = convertAmount(r.Contract_Value, r.Currency);
+        const workDone = convertAmount(r.Work_Done_Value, r.Currency);
+        const billed = convertAmount(r.Billed_Amount, r.Currency);
+        const approved = convertAmount(r.Approved_Amount, r.Currency);
+        const paid = convertAmount(r.Paid_Amount, r.Currency);
+        const co = convertAmount(r.Change_Order_Amount, r.Currency);
+
+        subContractTotal += contract; subWorkDone += workDone; subBilled += billed;
+        subApproved += approved; subPaid += paid; subCO += co;
+        unbilledWIP += Math.max(0, workDone - billed);
+
+        const ph = String(r.Phase_EPC || 'C').trim().toUpperCase();
+        if (phaseTotals[ph]) {
+          phaseTotals[ph].contract += contract; phaseTotals[ph].approved += approved;
+          phaseTotals[ph].paid += paid; phaseTotals[ph].co += co; phaseTotals[ph].count += 1;
+        }
+      });
+
+      const retentionPct = toNum(state.settings.Retention_Pct);
+      const advancePct = toNum(state.settings.Advance_Recovery_Pct);
+      const subDeductions = subApproved * ((retentionPct + advancePct) / 100);
+      const totalDeductions = clientDeductions + subDeductions;
+      const cashGap = clientPaid - subPaid;
+
+      return {
+        filteredClient, filteredSub, clientTotalGross, clientApprovedGross, clientApprovedNet, clientPaid, clientDeductions, clientCO,
+        subContractTotal, subWorkDone, subBilled, subApproved, subPaid, subCO, unbilledWIP, subDeductions, totalDeductions, cashGap, phaseTotals
+      };
+    }
+
+    function renderAll() {
+      const m = computeMetrics();
+      document.getElementById('headerProjectName').textContent = state.settings.Project_Name;
+      document.getElementById('headerCurrencyMeta').textContent =
+        `حالت نمایش: ${getUnitTitle()} | یورو: ${toNum(state.settings.Exchange_Rate).toLocaleString('en-US')} ریال | دلار: ${toNum(state.settings.USD_Exchange_Rate).toLocaleString('en-US')} ریال`;
+      document.getElementById('eurRateInput').value = toNum(state.settings.Exchange_Rate);
+      document.getElementById('usdRateInput').value = toNum(state.settings.USD_Exchange_Rate);
+      document.getElementById('printMeta').innerHTML = `<span>تاریخ گزارش: ${new Date().toLocaleDateString('fa-IR')}</span><span>${getUnitTitle()}</span>`;
+
+      document.getElementById('gsClientUrl').value = state.gsUrls.client || '';
+      document.getElementById('gsSubUrl').value = state.gsUrls.sub || '';
+      document.getElementById('gsSettingsUrl').value = state.gsUrls.settings || '';
+
+      document.getElementById('settingProjectName').value = state.settings.Project_Name;
+      document.getElementById('settingEurRate').value = toNum(state.settings.Exchange_Rate);
+      document.getElementById('settingUsdRate').value = toNum(state.settings.USD_Exchange_Rate);
+      document.getElementById('settingRetentionPct').value = toNum(state.settings.Retention_Pct);
+      document.getElementById('settingAdvancePct').value = toNum(state.settings.Advance_Recovery_Pct);
+
+      renderOverviewKPIs(m);
+      renderSCurveChart(m);
+      renderEPCStackedChart(m);
+      renderOverviewSubTable(m);
+      renderClientView(m);
+      renderSubFullView(m);
+      renderCOView(m);
+      renderDataHealth();
+    }
+
+    function renderOverviewKPIs(m) {
+      const gapColor = m.cashGap >= 0 ? 'var(--emerald)' : 'var(--rose)';
+      const gapLabel = m.cashGap >= 0 ? 'مازاد نقدینگی (مثبت)' : 'کسری نقدینگی (نیاز به تأمین مالی)';
+      const clientCollectionRate = m.clientApprovedNet > 0 ? Math.round((m.clientPaid / m.clientApprovedNet) * 100) : 0;
+      const subPayRate = m.subApproved > 0 ? Math.round((m.subPaid / m.subApproved) * 100) : 0;
+
+      document.getElementById('overviewKpis').innerHTML = `
+        <div class="kpi-card" style="--accent: var(--primary);"><div class="kpi-title"><span>کارکرد تأییدشده کارفرما</span><span>🏛️</span></div><div class="kpi-value">${formatMoney(m.clientApprovedGross)}</div><div class="kpi-sub"><span>خالص: ${formatMoney(m.clientApprovedNet)}</span><span>وصولی: ${clientCollectionRate}%</span></div></div>
+        <div class="kpi-card" style="--accent: var(--violet);"><div class="kpi-title"><span>صورت‌وضعیت تأییدشده پیمانکاران</span><span>🏗️</span></div><div class="kpi-value">${formatMoney(m.subApproved)}</div><div class="kpi-sub"><span>پرداخت‌شده: ${formatMoney(m.subPaid)}</span><span>نسبت پرداخت: ${subPayRate}%</span></div></div>
+        <div class="kpi-card" style="--accent: ${gapColor};"><div class="kpi-title"><span>شکاف نقدینگی (دریافتی − پرداختی)</span><span>${m.cashGap >= 0 ? '📈' : '📉'}</span></div><div class="kpi-value" style="color:${gapColor}">${formatMoney(m.cashGap)}</div><div class="kpi-sub"><span>${gapLabel}</span></div></div>
+        <div class="kpi-card" style="--accent: var(--amber);"><div class="kpi-title"><span>کارکرد صورت‌وضعیت‌نشده (Unbilled WIP)</span><span>⏳</span></div><div class="kpi-value">${formatMoney(m.unbilledWIP)}</div><div class="kpi-sub"><span>کارکرد کل: ${formatMoney(m.subWorkDone)}</span></div></div>
+        <div class="kpi-card" style="--accent: #0ea5e9;"><div class="kpi-title"><span>مانده کسورات (حسن انجام و پیش‌پرداخت)</span><span>🛡️</span></div><div class="kpi-value">${formatMoney(m.totalDeductions)}</div><div class="kpi-sub"><span>کارفرما: ${formatMoney(m.clientDeductions)}</span><span>پیمانکاران: ${formatMoney(m.subDeductions)}</span></div></div>
+      `;
+    }
+
+    function renderSCurveChart(m) {
+      const ctx = document.getElementById('sCurveChart').getContext('2d');
+      const clientList = [...m.filteredClient];
+      const labels = clientList.length > 0 ? clientList.map(r => r.Period || r.IPC_No) : ['دوره ۱', 'دوره ۲', 'دوره ۳', 'دوره ۴', 'دوره ۵', 'دوره ۶'];
+
+      const cumClientPaid = [], cumClientApproved = [];
+      let runPaid = 0, runApp = 0;
+      clientList.forEach(r => {
+        runPaid += convertAmount(r.Paid_Amount, r.Currency);
+        runApp += (r.Status === 'تأییدشده' || r.Status === 'پرداخت‌شده') ? convertAmount(r.Net_Payable, r.Currency) : 0;
+        cumClientPaid.push(Math.round(runPaid));
+        cumClientApproved.push(Math.round(runApp));
+      });
+
+      const n = labels.length;
+      const curveProfiles = { E: t => Math.pow(t, 0.65), P: t => 1 / (1 + Math.exp(-7 * (t - 0.5))), C: t => Math.pow(t, 1.45) };
+      const cumSubPaid = [];
+      for (let i = 0; i < n; i++) {
+        const progress = (i + 1) / n;
+        let sumAtStep = 0;
+        ['E', 'P', 'C'].forEach(ph => {
+          const fn = curveProfiles[ph];
+          const minVal = fn(0), maxVal = fn(1);
+          const normalized = maxVal === minVal ? progress : (fn(progress) - minVal) / (maxVal - minVal);
+          sumAtStep += m.phaseTotals[ph].paid * normalized;
+        });
+        cumSubPaid.push(Math.round(sumAtStep));
+      }
+
+      if (state.charts.sCurve) state.charts.sCurve.destroy();
+      state.charts.sCurve = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            { label: 'دریافتی تجمعی کارفرما (Cash-In)', data: cumClientPaid, borderColor: '#059669', backgroundColor: 'rgba(5, 150, 105, 0.12)', fill: true, tension: 0.35, borderWidth: 2.5, pointRadius: 4 },
+            { label: 'پرداختی تجمعی پیمانکاران (Cash-Out)', data: cumSubPaid, borderColor: '#dc2626', backgroundColor: 'rgba(220, 38, 38, 0.08)', fill: true, tension: 0.35, borderWidth: 2.5, pointRadius: 4 },
+            { label: 'خالص تأییدشده کارفرما (تجمعی)', data: cumClientApproved, borderColor: '#2563eb', borderDash: [6, 4], fill: false, tension: 0.35, borderWidth: 2, pointRadius: 3 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top', labels: { font: { family: 'Vazirmatn', size: 11.5 } } },
+            tooltip: { rtl: true, titleFont: { family: 'Vazirmatn' }, bodyFont: { family: 'Vazirmatn' }, callbacks: { label: ctx => `${ctx.dataset.label}: ${formatExactMoney(ctx.parsed.y)}` } }
+          },
+          scales: {
+            x: { ticks: { font: { family: 'Vazirmatn', size: 11 } } },
+            y: { beginAtZero: true, ticks: { font: { family: 'Vazirmatn', size: 11 }, callback: v => formatMoney(v) } }
+          }
+        }
+      });
+    }
+
+    function renderEPCStackedChart(m) {
+      const ctx = document.getElementById('epcStackedChart').getContext('2d');
+      const phases = ['E', 'P', 'C'];
+      const phaseLabels = ['مهندسی (E)', 'تدارکات (P)', 'اجرا (C)'];
+      const statusColors = { 'ارسال‌شده': '#8b5cf6', 'در حال بررسی مشاور': '#f59e0b', 'تأییدشده': '#2563eb', 'پرداخت‌شده': '#10b981' };
+
+      const datasets = STATUS_LIST.map(status => ({
+        label: status,
+        data: phases.map(ph => Math.round(
+          m.filteredSub.filter(r => String(r.Phase_EPC).trim().toUpperCase() === ph && String(r.Status).trim() === status)
+            .reduce((acc, r) => acc + convertAmount(r.Billed_Amount, r.Currency), 0)
+        )),
+        backgroundColor: statusColors[status], borderRadius: 4
+      }));
+
+      if (state.charts.epcStacked) state.charts.epcStacked.destroy();
+      state.charts.epcStacked = new Chart(ctx, {
+        type: 'bar',
+        data: { labels: phaseLabels, datasets },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          onHover: (event, elements) => { event.native.target.style.cursor = elements.length ? 'pointer' : 'default'; },
+          onClick: (event, elements) => {
+            if (elements && elements.length > 0) {
+              const clickedPhase = phases[elements[0].index];
+              state.drillPhase = state.drillPhase === clickedPhase ? 'ALL' : clickedPhase;
+              renderOverviewSubTable(computeMetrics());
+              showToast(state.drillPhase === 'ALL' ? 'فیلتر بخش حذف شد (نمایش همه بخش‌ها)' : `جدول جزئیات برای بخش ${PHASE_NAMES[state.drillPhase]} فیلتر شد`);
+            }
+          },
+          plugins: {
+            legend: { position: 'top', labels: { font: { family: 'Vazirmatn', size: 11.5 } } },
+            tooltip: { rtl: true, titleFont: { family: 'Vazirmatn' }, bodyFont: { family: 'Vazirmatn' }, callbacks: { label: ctx => `${ctx.dataset.label}: ${formatExactMoney(ctx.parsed.y)}` } }
+          },
+          scales: {
+            x: { stacked: true, ticks: { font: { family: 'Vazirmatn', size: 12, weight: '700' } } },
+            y: { stacked: true, beginAtZero: true, ticks: { font: { family: 'Vazirmatn', size: 11 }, callback: v => formatMoney(v) } }
+          }
+        }
+      });
+    }
+
+    function renderOverviewSubTable(m) {
+      const badgeBox = document.getElementById('drillDownBadgeContainer');
+      badgeBox.innerHTML = state.drillPhase !== 'ALL'
+        ? `<span class="drill-badge">فیلتر فعال نمودار: ${PHASE_NAMES[state.drillPhase]}<button type="button" onclick="clearDrillPhase()">حذف فیلتر ✕</button></span>` : '';
+
+      const rows = m.filteredSub.filter(r => (state.drillPhase === 'ALL' || String(r.Phase_EPC).toUpperCase() === state.drillPhase) && (state.overviewStatusFilter === 'ALL' || String(r.Status).trim() === state.overviewStatusFilter));
+      const tbody = document.getElementById('overviewSubTableBody');
+      if (!rows.length) { tbody.innerHTML = `<tr><td colspan="13" style="text-align:center; padding:24px; color:var(--text-muted);">هیچ رکوردی با فیلتر انتخاب‌شده یافت نشد.</td></tr>`; return; }
+
+      tbody.innerHTML = rows.map(r => {
+        const wip = Math.max(0, convertAmount(r.Work_Done_Value, r.Currency) - convertAmount(r.Billed_Amount, r.Currency));
+        const pct = Math.min(100, Math.max(0, toNum(r.Physical_Progress_Pct)));
+        return `
+          <tr>
+            <td style="font-weight:700;">${r.IPC_ID}</td><td>${phaseBadge(r.Phase_EPC)}</td><td style="font-weight:600;">${r.Contractor_Name}</td>
+            <td>${r.Work_Package}</td><td>${currencyBadge(r.Currency)}</td><td class="num">${formatExactMoney(convertAmount(r.Contract_Value, r.Currency))}</td>
+            <td><div class="progress-wrap"><div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div><span style="font-size:11.5px; font-weight:700;">${pct}%</span></div></td>
+            <td class="num">${formatExactMoney(convertAmount(r.Work_Done_Value, r.Currency))}</td><td class="num">${formatExactMoney(convertAmount(r.Billed_Amount, r.Currency))}</td>
+            <td class="num">${formatExactMoney(convertAmount(r.Approved_Amount, r.Currency))}</td><td class="num" style="color:var(--emerald);">${formatExactMoney(convertAmount(r.Paid_Amount, r.Currency))}</td>
+            <td class="num" style="color:var(--amber);">${formatExactMoney(wip)}</td><td>${statusBadge(r.Status)}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    function renderClientView(m) {
+      const receivable = Math.max(0, m.clientApprovedNet - m.clientPaid);
+      document.getElementById('clientKpis').innerHTML = `
+        <div class="kpi-card" style="--accent:var(--primary);"><div class="kpi-title"><span>کل کارکرد ارسالی (ناخالص)</span><span>📄</span></div><div class="kpi-value">${formatMoney(m.clientTotalGross)}</div><div class="kpi-sub"><span>جمع Change Order: ${formatMoney(m.clientCO)}</span></div></div>
+        <div class="kpi-card" style="--accent:var(--emerald);"><div class="kpi-title"><span>مجموع دریافتی نقدی (Cash-In)</span><span>💰</span></div><div class="kpi-value">${formatMoney(m.clientPaid)}</div><div class="kpi-sub"><span>از خالص تأییدشده: ${formatMoney(m.clientApprovedNet)}</span></div></div>
+        <div class="kpi-card" style="--accent:var(--amber);"><div class="kpi-title"><span>مطالبات تأییدشده و وصول‌نشده</span><span>⏱️</span></div><div class="kpi-value">${formatMoney(receivable)}</div><div class="kpi-sub"><span>در انتظار پرداخت کارفرما</span></div></div>
+        <div class="kpi-card" style="--accent:#0ea5e9;"><div class="kpi-title"><span>جمع کسورات صورت‌وضعیت کارفرما</span><span>🧾</span></div><div class="kpi-value">${formatMoney(m.clientDeductions)}</div><div class="kpi-sub"><span>حسن انجام کار، بیمه، مالیات و پیش‌پرداخت</span></div></div>
+      `;
+
+      const rows = m.filteredClient.filter(r => state.clientStatusFilter === 'ALL' || String(r.Status).trim() === state.clientStatusFilter);
+      const tbody = document.getElementById('clientTableBody');
+      if (!rows.length) { tbody.innerHTML = `<tr><td colspan="12" style="text-align:center; padding:24px; color:var(--text-muted);">رکوردی یافت نشد.</td></tr>`; return; }
+
+      tbody.innerHTML = rows.map(r => {
+        const netConv = convertAmount(r.Net_Payable, r.Currency);
+        const paidConv = convertAmount(r.Paid_Amount, r.Currency);
+        const balance = Math.max(0, netConv - paidConv);
+        return `
+          <tr>
+            <td style="font-weight:700;">${r.IPC_No}</td><td>${r.Period}</td><td>${r.Submit_Date}</td><td>${r.Approval_Date}</td>
+            <td>${currencyBadge(r.Currency)}</td><td class="num">${formatExactMoney(convertAmount(r.Gross_Amount, r.Currency))}</td>
+            <td class="num" style="color:var(--violet);">${formatExactMoney(convertAmount(r.Change_Order_Amount, r.Currency))}</td>
+            <td class="num" style="color:var(--rose);">${formatExactMoney(convertAmount(r.Deductions, r.Currency))}</td>
+            <td class="num">${formatExactMoney(netConv)}</td><td class="num" style="color:var(--emerald);">${formatExactMoney(paidConv)}</td>
+            <td class="num" style="color:var(--amber);">${formatExactMoney(balance)}</td><td>${statusBadge(r.Status)}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    function renderSubFullView(m) {
+      document.getElementById('subPhaseKpis').innerHTML = `
+        <div class="kpi-card" style="--accent:#0284c7;"><div class="kpi-title"><span>بخش مهندسی (E)</span><span>📐</span></div><div class="kpi-value">${formatMoney(m.phaseTotals.E.approved)}</div><div class="kpi-sub"><span>پرداخت‌شده: ${formatMoney(m.phaseTotals.E.paid)}</span><span>${m.phaseTotals.E.count} پیمانکار</span></div></div>
+        <div class="kpi-card" style="--accent:#d97706;"><div class="kpi-title"><span>بخش تدارکات (P)</span><span>📦</span></div><div class="kpi-value">${formatMoney(m.phaseTotals.P.approved)}</div><div class="kpi-sub"><span>پرداخت‌شده: ${formatMoney(m.phaseTotals.P.paid)}</span><span>${m.phaseTotals.P.count} پیمانکار</span></div></div>
+        <div class="kpi-card" style="--accent:#15803d;"><div class="kpi-title"><span>بخش اجرا (C)</span><span>🏗️</span></div><div class="kpi-value">${formatMoney(m.phaseTotals.C.approved)}</div><div class="kpi-sub"><span>پرداخت‌شده: ${formatMoney(m.phaseTotals.C.paid)}</span><span>${m.phaseTotals.C.count} پیمانکار</span></div></div>
+        <div class="kpi-card" style="--accent:var(--violet);"><div class="kpi-title"><span>کل ارزش پیمان‌های فرعی</span><span>📑</span></div><div class="kpi-value">${formatMoney(m.subContractTotal)}</div><div class="kpi-sub"><span>جمع Change Order: ${formatMoney(m.subCO)}</span></div></div>
+      `;
+
+      const q = state.subSearch.trim().toLowerCase();
+      const rows = m.filteredSub.filter(r => (state.subPhaseFilter === 'ALL' || String(r.Phase_EPC).toUpperCase() === state.subPhaseFilter) && (!q || String(r.Contractor_Name).toLowerCase().includes(q) || String(r.Work_Package).toLowerCase().includes(q) || String(r.IPC_ID).toLowerCase().includes(q)));
+      const tbody = document.getElementById('subFullTableBody');
+      if (!rows.length) { tbody.innerHTML = `<tr><td colspan="13" style="text-align:center; padding:24px; color:var(--text-muted);">رکوردی یافت نشد.</td></tr>`; return; }
+
+      tbody.innerHTML = rows.map(r => {
+        const pct = Math.min(100, Math.max(0, toNum(r.Physical_Progress_Pct)));
+        return `
+          <tr>
+            <td style="font-weight:700;">${r.IPC_ID}</td><td>${phaseBadge(r.Phase_EPC)}</td><td style="font-weight:600;">${r.Contractor_Name}</td>
+            <td>${r.Work_Package}</td><td>${currencyBadge(r.Currency)}</td><td class="num">${formatExactMoney(convertAmount(r.Contract_Value, r.Currency))}</td>
+            <td><div class="progress-wrap"><div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div><span style="font-size:11.5px; font-weight:700;">${pct}%</span></div></td>
+            <td class="num">${formatExactMoney(convertAmount(r.Work_Done_Value, r.Currency))}</td><td class="num">${formatExactMoney(convertAmount(r.Billed_Amount, r.Currency))}</td>
+            <td class="num">${formatExactMoney(convertAmount(r.Approved_Amount, r.Currency))}</td><td class="num" style="color:var(--emerald);">${formatExactMoney(convertAmount(r.Paid_Amount, r.Currency))}</td>
+            <td class="num" style="color:var(--violet);">${formatExactMoney(convertAmount(r.Change_Order_Amount, r.Currency))}</td><td>${statusBadge(r.Status)}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    function renderCOView(m) {
+      const clientCoRows = m.filteredClient.filter(r => toNum(r.Change_Order_Amount) > 0);
+      const subCoRowsAll = m.filteredSub.filter(r => toNum(r.Change_Order_Amount) > 0);
+      const subCoPct = m.subContractTotal > 0 ? ((m.subCO / m.subContractTotal) * 100).toFixed(2) : '0.00';
+      const clientCoPct = m.clientTotalGross > 0 ? ((m.clientCO / m.clientTotalGross) * 100).toFixed(2) : '0.00';
+      const netCO = m.clientCO - m.subCO;
+      const netColor = netCO >= 0 ? 'var(--emerald)' : 'var(--rose)';
+
+      document.getElementById('coKpis').innerHTML = `
+        <div class="kpi-card" style="--accent:var(--primary);"><div class="kpi-title"><span>Change Order کارفرمای اصلی</span><span>🏛️</span></div><div class="kpi-value">${formatMoney(m.clientCO)}</div><div class="kpi-sub"><span>در ${clientCoRows.length} دوره</span><span>${clientCoPct}% از کل کارکرد</span></div></div>
+        <div class="kpi-card" style="--accent:var(--violet);"><div class="kpi-title"><span>Change Order پیمانکاران فرعی</span><span>🏗️</span></div><div class="kpi-value">${formatMoney(m.subCO)}</div><div class="kpi-sub"><span>در ${subCoRowsAll.length} بسته کاری</span><span>${subCoPct}% از پیمان‌ها</span></div></div>
+        <div class="kpi-card" style="--accent:${netColor};"><div class="kpi-title"><span>تراز Change Order (کارفرما − پیمانکاران)</span><span>${netCO >= 0 ? '📈' : '📉'}</span></div><div class="kpi-value" style="color:${netColor}">${formatMoney(netCO)}</div><div class="kpi-sub"><span>${netCO >= 0 ? 'پوشش کامل تغییرات از کارفرما' : 'تغییرات پیمانکاران بیش از دریافتی کارفرما'}</span></div></div>
+        <div class="kpi-card" style="--accent:var(--amber);"><div class="kpi-title"><span>مبلغ اصلاح‌شده پیمان‌های فرعی</span><span>💼</span></div><div class="kpi-value">${formatMoney(m.subContractTotal + m.subCO)}</div><div class="kpi-sub"><span>قرارداد اولیه + Change Order</span></div></div>
+      `;
+
+      document.getElementById('coSectionClient').classList.toggle('hidden', state.coCategory === 'SUB');
+      document.getElementById('coSectionSub').classList.toggle('hidden', state.coCategory === 'CLIENT');
+
+      const ctxCompare = document.getElementById('coCompareChart').getContext('2d');
+      if (state.charts.coCompare) state.charts.coCompare.destroy();
+      state.charts.coCompare = new Chart(ctxCompare, {
+        type: 'bar',
+        data: {
+          labels: ['کارفرمای اصلی (دریافتی)', 'پیمانکاران فرعی (کل)', 'مهندسی (E)', 'تدارکات (P)', 'اجرا (C)'],
+          datasets: [{ label: 'مبلغ Change Order', data: [Math.round(m.clientCO), Math.round(m.subCO), Math.round(m.phaseTotals.E.co), Math.round(m.phaseTotals.P.co), Math.round(m.phaseTotals.C.co)], backgroundColor: ['#2563eb', '#7c3aed', '#0284c7', '#f59e0b', '#10b981'], borderRadius: 6 }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { rtl: true, titleFont: { family: 'Vazirmatn' }, bodyFont: { family: 'Vazirmatn' }, callbacks: { label: ctx => `مبلغ Change Order: ${formatExactMoney(ctx.parsed.y)}` } } },
+          scales: { x: { ticks: { font: { family: 'Vazirmatn', size: 11 } } }, y: { beginAtZero: true, ticks: { font: { family: 'Vazirmatn', size: 11 }, callback: v => formatMoney(v) } } }
+        }
+      });
+
+      const clientTbody = document.getElementById('clientCoTableBody');
+      clientTbody.innerHTML = !clientCoRows.length
+        ? `<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);">هیچ Change Order برای کارفرمای اصلی ثبت نشده است.</td></tr>`
+        : clientCoRows.map(r => {
+            const gross = convertAmount(r.Gross_Amount, r.Currency), co = convertAmount(r.Change_Order_Amount, r.Currency);
+            const share = gross > 0 ? ((co / gross) * 100).toFixed(1) : '0.0';
+            return `<tr><td style="font-weight:700;">${r.IPC_No}</td><td>${r.Period}</td><td>${currencyBadge(r.Currency)}</td><td class="num">${formatExactMoney(gross)}</td><td class="num" style="color:var(--primary);">${formatExactMoney(co)}</td><td class="num">${share}%</td><td>${statusBadge(r.Status)}</td></tr>`;
+          }).join('');
+
+      const ctxPhase = document.getElementById('coPhaseChart').getContext('2d');
+      if (state.charts.coPhase) state.charts.coPhase.destroy();
+      state.charts.coPhase = new Chart(ctxPhase, {
+        type: 'doughnut',
+        data: { labels: ['مهندسی (E)', 'تدارکات (P)', 'اجرا (C)'], datasets: [{ data: [Math.round(m.phaseTotals.E.co), Math.round(m.phaseTotals.P.co), Math.round(m.phaseTotals.C.co)], backgroundColor: ['#0284c7', '#f59e0b', '#10b981'], borderWidth: 2 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { font: { family: 'Vazirmatn', size: 12 } } }, tooltip: { rtl: true, bodyFont: { family: 'Vazirmatn' }, callbacks: { label: ctx => `${ctx.label}: ${formatExactMoney(ctx.parsed)}` } } } }
+      });
+
+      const subCoRows = subCoRowsAll.filter(r => state.coSubPhaseFilter === 'ALL' || String(r.Phase_EPC).toUpperCase() === state.coSubPhaseFilter);
+      const subTbody = document.getElementById('subCoTableBody');
+      subTbody.innerHTML = !subCoRows.length
+        ? `<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);">هیچ Change Order برای پیمانکاران فرعی با این فیلتر یافت نشد.</td></tr>`
+        : subCoRows.map(r => {
+            const base = convertAmount(r.Contract_Value, r.Currency), co = convertAmount(r.Change_Order_Amount, r.Currency);
+            const growth = base > 0 ? ((co / base) * 100).toFixed(1) : '0.0';
+            return `<tr><td style="font-weight:700;">${r.IPC_ID}</td><td>${phaseBadge(r.Phase_EPC)}</td><td style="font-weight:600;">${r.Contractor_Name}</td><td class="num">${formatExactMoney(base)}</td><td class="num" style="color:var(--violet);">${formatExactMoney(co)}</td><td class="num" style="color:var(--rose);">+${growth}%</td><td class="num">${formatExactMoney(base + co)}</td></tr>`;
+          }).join('');
+    }
+
+    function renderDataHealth() {
+      const eurCount = state.clientIPCs.filter(x => normalizeCurrency(x.Currency) === 'EUR').length + state.subIPCs.filter(x => normalizeCurrency(x.Currency) === 'EUR').length;
+      const usdCount = state.clientIPCs.filter(x => normalizeCurrency(x.Currency) === 'USD').length + state.subIPCs.filter(x => normalizeCurrency(x.Currency) === 'USD').length;
+      const irrCount = state.clientIPCs.filter(x => normalizeCurrency(x.Currency) === 'IRR').length + state.subIPCs.filter(x => normalizeCurrency(x.Currency) === 'IRR').length;
+
+      document.getElementById('dataHealthSummary').innerHTML = `
+        <div>🏛️ صورت‌وضعیت کارفرما: <strong>${state.clientIPCs.length} ردیف</strong></div>
+        <div>🏗️ پیمانکاران فرعی: <strong>${state.subIPCs.length} ردیف</strong></div>
+        <div>💱 تفکیک ارزی: <strong>EUR: ${eurCount} | USD: ${usdCount} | IRR: ${irrCount}</strong></div>
+        <div>☁️ وضعیت اتصال Google Sheets: <strong>${state.isLiveSynced ? `متصل و زنده ✅ (آخرین دریافت: ${state.lastSyncTime})` : 'حالت داده نمونه داخلی'}</strong></div>
+      `;
+    }
+
+    window.clearDrillPhase = function () { state.drillPhase = 'ALL'; renderOverviewSubTable(computeMetrics()); };
+
+    function exportToExcel() {
+      if (typeof XLSX === 'undefined') { showToast('کتابخانه SheetJS بارگذاری نشده است.'); return; }
+      const wb = XLSX.utils.book_new();
+      const clientHeaders = ['IPC_No', 'Period', 'Submit_Date', 'Approval_Date', 'Currency', 'Gross_Amount', 'Change_Order_Amount', 'Deductions', 'Net_Payable', 'Paid_Amount', 'Status'];
+      const wsClient = XLSX.utils.json_to_sheet(state.clientIPCs.map(r => ({
+        IPC_No: r.IPC_No, Period: r.Period, Submit_Date: r.Submit_Date, Approval_Date: r.Approval_Date, Currency: normalizeCurrency(r.Currency),
+        Gross_Amount: toNum(r.Gross_Amount), Change_Order_Amount: toNum(r.Change_Order_Amount), Deductions: toNum(r.Deductions), Net_Payable: toNum(r.Net_Payable), Paid_Amount: toNum(r.Paid_Amount), Status: r.Status
+      })), { header: clientHeaders });
+      wsClient['!cols'] = clientHeaders.map(() => ({ wch: 19 }));
+      XLSX.utils.book_append_sheet(wb, wsClient, 'Client_IPCs');
+
+      const subHeaders = ['IPC_ID', 'Phase_EPC', 'Contractor_Name', 'Work_Package', 'Currency', 'Contract_Value', 'Physical_Progress_Pct', 'Work_Done_Value', 'Billed_Amount', 'Approved_Amount', 'Paid_Amount', 'Change_Order_Amount', 'Status'];
+      const wsSub = XLSX.utils.json_to_sheet(state.subIPCs.map(r => ({
+        IPC_ID: r.IPC_ID, Phase_EPC: String(r.Phase_EPC).trim().toUpperCase(), Contractor_Name: r.Contractor_Name, Work_Package: r.Work_Package, Currency: normalizeCurrency(r.Currency),
+        Contract_Value: toNum(r.Contract_Value), Physical_Progress_Pct: toNum(r.Physical_Progress_Pct), Work_Done_Value: toNum(r.Work_Done_Value),
+        Billed_Amount: toNum(r.Billed_Amount), Approved_Amount: toNum(r.Approved_Amount), Paid_Amount: toNum(r.Paid_Amount), Change_Order_Amount: toNum(r.Change_Order_Amount), Status: r.Status
+      })), { header: subHeaders });
+      wsSub['!cols'] = subHeaders.map((h, idx) => ({ wch: idx === 2 || idx === 3 ? 32 : 18 }));
+      XLSX.utils.book_append_sheet(wb, wsSub, 'Subcontractor_IPCs');
+
+      const settingsHeaders = ['Exchange_Rate', 'USD_Exchange_Rate', 'Retention_Pct', 'Advance_Recovery_Pct', 'Project_Name'];
+      const wsSettings = XLSX.utils.json_to_sheet([{
+        Exchange_Rate: toNum(state.settings.Exchange_Rate), USD_Exchange_Rate: toNum(state.settings.USD_Exchange_Rate),
+        Retention_Pct: toNum(state.settings.Retention_Pct), Advance_Recovery_Pct: toNum(state.settings.Advance_Recovery_Pct), Project_Name: state.settings.Project_Name
+      }], { header: settingsHeaders });
+      wsSettings['!cols'] = [{ wch: 18 }, { wch: 18 }, { wch: 16 }, { wch: 22 }, { wch: 48 }];
+      XLSX.utils.book_append_sheet(wb, wsSettings, 'Settings');
+
+      XLSX.writeFile(wb, 'EPC_IPC_Control_Export.xlsx');
+      showToast('فایل اکسل سه‌ارزی (EUR / USD / IRR) دانلود شد.');
+    }
+
+    function downloadCSV(rows, headers, filename) {
+      const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const lines = [headers.join(',')].concat(rows.map(r => headers.map(h => esc(r[h])).join(',')));
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      showToast(`فایل ${filename} دانلود شد.`);
+    }
+
+    // Event Listeners
+    document.getElementById('toggleSidebarBtn').addEventListener('click', () => document.getElementById('sidebar').classList.toggle('collapsed'));
+    document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
+    document.getElementById('syncStatusBadge').addEventListener('click', () => switchView('data'));
+
+    document.querySelectorAll('.co-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.co-tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.coCategory = btn.dataset.coCat;
+        renderCOView(computeMetrics());
+      });
+    });
+
+    document.getElementById('coSubPhaseFilter').addEventListener('change', e => { state.coSubPhaseFilter = e.target.value; renderCOView(computeMetrics()); });
+    document.getElementById('currencyMode').addEventListener('change', e => { state.currencyMode = e.target.value; renderAll(); });
+    document.getElementById('eurRateInput').addEventListener('change', e => { const val = toNum(e.target.value); if (val > 0) { state.settings.Exchange_Rate = val; renderAll(); showToast(`نرخ یورو به ${val.toLocaleString('en-US')} ریال به‌روزرسانی شد.`); } });
+    document.getElementById('usdRateInput').addEventListener('change', e => { const val = toNum(e.target.value); if (val > 0) { state.settings.USD_Exchange_Rate = val; renderAll(); showToast(`نرخ دلار به ${val.toLocaleString('en-US')} ریال به‌روزرسانی شد.`); } });
+    document.getElementById('overviewStatusFilter').addEventListener('change', e => { state.overviewStatusFilter = e.target.value; renderOverviewSubTable(computeMetrics()); });
+    document.getElementById('clientStatusFilter').addEventListener('change', e => { state.clientStatusFilter = e.target.value; renderClientView(computeMetrics()); });
+    document.querySelectorAll('.phase-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.phase-btn').forEach(b => { b.classList.remove('btn-primary'); b.classList.add('btn-outline'); });
+        btn.classList.remove('btn-outline'); btn.classList.add('btn-primary');
+        state.subPhaseFilter = btn.dataset.phase; renderSubFullView(computeMetrics());
+      });
+    });
+    document.getElementById('subSearchInput').addEventListener('input', e => { state.subSearch = e.target.value; renderSubFullView(computeMetrics()); });
+    document.getElementById('exportExcelBtn').addEventListener('click', exportToExcel);
+    document.getElementById('exportExcelBtn2').addEventListener('click', exportToExcel);
+    document.getElementById('exportClientCsvBtn').addEventListener('click', () => downloadCSV(state.clientIPCs, ['IPC_No', 'Period', 'Submit_Date', 'Approval_Date', 'Currency', 'Gross_Amount', 'Change_Order_Amount', 'Deductions', 'Net_Payable', 'Paid_Amount', 'Status'], 'Client_IPCs.csv'));
+    document.getElementById('exportSubCsvBtn').addEventListener('click', () => downloadCSV(state.subIPCs, ['IPC_ID', 'Phase_EPC', 'Contractor_Name', 'Work_Package', 'Currency', 'Contract_Value', 'Physical_Progress_Pct', 'Work_Done_Value', 'Billed_Amount', 'Approved_Amount', 'Paid_Amount', 'Change_Order_Amount', 'Status'], 'Subcontractor_IPCs.csv'));
+    document.getElementById('syncSheetsBtn').addEventListener('click', () => syncFromGoogleSheets(false));
+
+    // Save Google Sheets URLs directly from UI
+    document.getElementById('saveSheetsConfigBtn').addEventListener('click', () => {
+      state.gsUrls = {
+        client: document.getElementById('gsClientUrl').value.trim(),
+        sub: document.getElementById('gsSubUrl').value.trim(),
+        settings: document.getElementById('gsSettingsUrl').value.trim()
+      };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.gsUrls));
+      } catch (e) { /* ignore */ }
+      syncFromGoogleSheets(false);
+    });
+
+    // Copy shareable link containing Google Sheets URLs
+    document.getElementById('copyShareLinkBtn').addEventListener('click', () => {
+      const client = document.getElementById('gsClientUrl').value.trim();
+      const sub = document.getElementById('gsSubUrl').value.trim();
+      const settings = document.getElementById('gsSettingsUrl').value.trim();
+      if (!client && !sub && !settings) {
+        showToast('ابتدا حداقل یک لینک CSV را در کادرهای بالا وارد کنید.');
+        return;
+      }
+      const url = new URL(window.location.href.split('?')[0]);
+      if (client) url.searchParams.set('client', client);
+      if (sub) url.searchParams.set('sub', sub);
+      if (settings) url.searchParams.set('settings', settings);
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url.toString())
+          .then(() => showToast('لینک آماده اشتراک‌گذاری با اتصال گوگل‌شیت کپی شد.'))
+          .catch(() => showToast('امکان کپی خودکار نبود؛ آدرس صفحه را پس از ذخیره کپی کنید.'));
+      } else {
+        showToast('امکان کپی خودکار در این مرورگر فعال نیست.');
+      }
+    });
+
+    // Disconnect Google Sheets and restore default sample data
+    document.getElementById('disconnectSheetsBtn').addEventListener('click', () => {
+      state.gsUrls = { client: '', sub: '', settings: '' };
+      state.isLiveSynced = false;
+      state.lastSyncTime = null;
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+      state.settings = { ...DEFAULT_SETTINGS };
+      state.clientIPCs = structuredClone(DEFAULT_CLIENT_IPCS);
+      state.subIPCs = structuredClone(DEFAULT_SUBCONTRACTOR_IPCS);
+      const badge = document.getElementById('syncStatusBadge');
+      badge.textContent = 'داده نمونه داخلی';
+      badge.className = 'sync-pill sync-local';
+      renderAll();
+      showToast('اتصال Google Sheets قطع شد و داده‌های نمونه بازیابی شدند.');
+    });
+
+    document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+      state.settings.Project_Name = document.getElementById('settingProjectName').value.trim() || DEFAULT_SETTINGS.Project_Name;
+      state.settings.Exchange_Rate = Math.max(1, toNum(document.getElementById('settingEurRate').value));
+      state.settings.USD_Exchange_Rate = Math.max(1, toNum(document.getElementById('settingUsdRate').value));
+      state.settings.Retention_Pct = Math.max(0, toNum(document.getElementById('settingRetentionPct').value));
+      state.settings.Advance_Recovery_Pct = Math.max(0, toNum(document.getElementById('settingAdvancePct').value));
+      renderAll(); showToast('تنظیمات مالی و نرخ‌های ارز ذخیره و اعمال شد.');
+    });
+
+    document.getElementById('resetSampleBtn').addEventListener('click', () => {
+      state.settings = { ...DEFAULT_SETTINGS };
+      state.clientIPCs = structuredClone(DEFAULT_CLIENT_IPCS);
+      state.subIPCs = structuredClone(DEFAULT_SUBCONTRACTOR_IPCS);
+      state.drillPhase = 'ALL'; state.coCategory = 'ALL'; state.coSubPhaseFilter = 'ALL';
+      renderAll(); showToast('مقادیر پیش‌فرض پروژه EPC بازنشانی شد.');
+    });
+
+    document.getElementById('printBtn').addEventListener('click', () => window.print());
+
+    // Boot
+    loadSavedGoogleSheetsUrls();
+    renderAll();
+    if (state.gsUrls.client || state.gsUrls.sub || state.gsUrls.settings) {
+      syncFromGoogleSheets(true);
+    }
+  </script>
+</body>
+</html>
